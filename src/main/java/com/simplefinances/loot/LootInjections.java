@@ -32,13 +32,13 @@ public final class LootInjections {
     }
 
     public static void init() {
-        addClump(CoinBiome.OCEANIC,
+        addClump(CoinBiome.OCEANIC, 2,
                 "chests/shipwreck_treasure",
                 "chests/shipwreck_supply",
                 "chests/underwater_ruin_big",
                 "chests/underwater_ruin_small");
 
-        addClump(CoinBiome.END,
+        addClump(CoinBiome.END, 2,
                 "chests/end_city_treasure");
 
         addClump(CoinBiome.TRIAL,
@@ -67,10 +67,10 @@ public final class LootInjections {
                 "chests/bastion_hoglin_stable");
 
         // Every chest in a Nether Fortress uses this loot table.
-        addCoin(CoinBiome.FORTRESS, 1,
+        addCoin(CoinBiome.FORTRESS, 3,
                 "chests/nether_bridge");
 
-        addCoin(CoinBiome.ANCIENT, 5,
+        addCoin(CoinBiome.ANCIENT, 1.5,
                 "blocks/ancient_debris");
 
         // A rare oceanic clump can be pulled out while fishing (0.5% per catch).
@@ -106,9 +106,10 @@ public final class LootInjections {
     }
 
     private static void addCoin(CoinBiome biome, double percent, String... tables) {
+        CoinCondition condition = biome.fixedCondition();
         for (String table : tables) {
             RULES.put(ResourceLocation.withDefaultNamespace(table), new Rule(
-                    () -> ModItems.coin(biome, CoinCondition.PERFECT), percent));
+                    () -> ModItems.coin(biome, condition), percent));
         }
     }
 

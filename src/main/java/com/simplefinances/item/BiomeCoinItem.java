@@ -38,10 +38,8 @@ public class BiomeCoinItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        if (!biome.nether()) {
-            tooltip.add(Component.translatable("tooltip.simplefinances.coin.condition", condition.displayName())
-                    .withStyle(ChatFormatting.GRAY));
-        }
+        tooltip.add(Component.translatable("tooltip.simplefinances.coin.condition", condition.displayName())
+                .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.simplefinances.collectible.value",
                         Money.format(condition.conversionValue()))
                 .withStyle(ChatFormatting.GOLD));

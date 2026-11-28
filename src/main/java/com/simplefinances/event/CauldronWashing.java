@@ -59,14 +59,14 @@ public final class CauldronWashing {
     }
 
     /**
-     * 80% dirty, 19.9% slightly dirty, 0.1% perfect.
+     * 80% dirty, 18% slightly dirty, 2% perfect.
      */
     private static CoinCondition rollCondition(net.minecraft.world.entity.player.Player player) {
         double roll = player.getRandom().nextDouble() * 100.0D;
         if (roll < 80.0D) {
             return CoinCondition.DIRTY;
         }
-        if (roll < 99.9D) {
+        if (roll < 98.0D) {
             return CoinCondition.SLIGHTLY_DIRTY;
         }
         return CoinCondition.PERFECT;

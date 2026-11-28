@@ -5,7 +5,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * The seven biome coins. Four overworld coins are dug out as clumps and washed
- * in a cauldron; the three Nether coins are always perfect and found directly.
+ * in a cauldron; the three Nether coins are found directly with a fixed
+ * condition based on the difficulty of their structure.
  */
 public enum CoinBiome {
     OCEANIC("oceanic", ChatFormatting.DARK_AQUA, "biome.simplefinances.oceanic", "origin.simplefinances.oceanic", false),
@@ -40,6 +41,21 @@ public enum CoinBiome {
 
     public boolean nether() {
         return nether;
+    }
+
+    /**
+     * Nether coins do not have wash states: their condition is fixed by the
+     * difficulty of the structure they come from. Ancient debris is end-game
+     * and gives the best coin, bastions are harder than fortresses and give
+     * the middle one, fortresses give the worst one.
+     */
+    public CoinCondition fixedCondition() {
+        return switch (this) {
+            case ANCIENT -> CoinCondition.PERFECT;
+            case BASTION -> CoinCondition.SLIGHTLY_DIRTY;
+            case FORTRESS -> CoinCondition.DIRTY;
+            default -> null;
+        };
     }
 
     public Component displayName() {

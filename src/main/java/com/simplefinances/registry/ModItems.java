@@ -48,7 +48,7 @@ public final class ModItems {
     static {
         for (CoinBiome biome : CoinBiome.values()) {
             if (biome.nether()) {
-                registerCoin(biome, CoinCondition.PERFECT);
+                registerCoin(biome, biome.fixedCondition());
             } else {
                 for (CoinCondition condition : CoinCondition.values()) {
                     registerCoin(biome, condition);
@@ -114,8 +114,9 @@ public final class ModItems {
     }
 
     /**
-     * Returns the coin item for the given biome and condition, or null if the
-     * combination does not exist (Nether coins are always perfect).
+     * Returns the coin item for the given biome and condition. Nether coins
+     * have one fixed condition per biome, so the requested condition is
+     * ignored for them. Returns null if no such item exists.
      */
     public static Item coin(CoinBiome biome, CoinCondition condition) {
         if (biome == null) {
@@ -125,7 +126,9 @@ public final class ModItems {
         if (map == null) {
             return null;
         }
-        return map.get(biome.nether() ? CoinCondition.PERFECT : condition);
+        // Nether coins have a single fixed condition per biome.
+        CoinCondition resolved = biome.nether() ? biome.fixedCondition() : condition;
+        return resolved == null ? null : map.get(resolved);
     }
 
     public static Item clump(CoinBiome biome) {

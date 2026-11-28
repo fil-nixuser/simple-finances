@@ -36,7 +36,7 @@
   "tooltip.simplefinances.collectible.recipient": "Получатель: %s",
   "tooltip.simplefinances.coin.condition": "Состояние: %s",
   "tooltip.simplefinances.coin.convert_hint": "Обменивается на деньги в кошельке, вкладка «Обмен».",
-  "tooltip.simplefinances.coin.nether": "Адская монета — всегда идеальная.",
+  "tooltip.simplefinances.coin.nether": "Адская монета: тир зависит от места добычи.",
   "tooltip.simplefinances.clump.biome": "Биом: %s",
   "tooltip.simplefinances.clump.origin": "Источник: %s",
   "tooltip.simplefinances.clump.hint": "Промойте сгусток в котле с водой, чтобы получить монету.",
