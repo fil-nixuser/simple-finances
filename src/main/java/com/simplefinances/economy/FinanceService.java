@@ -1,5 +1,6 @@
 package com.simplefinances.economy;
 
+import com.simplefinances.SimpleFinances;
 import com.simplefinances.item.CoinView;
 import com.simplefinances.item.CollectibleInfo;
 import com.simplefinances.item.CollectibleTier;
@@ -81,7 +82,8 @@ public final class FinanceService {
             case ADMIN_UNBLOCK -> unblock(player, payload.target());
             case ADMIN_COLLECTIBLE -> giveCollectible(player, payload.tier(), payload.text(),
                     payload.target(), payload.flag() == 1);
-            case ADMIN_CONFIG -> configure(player, (int) payload.amount(), (int) payload.duration());
+            case ADMIN_CONFIG -> configure(player, (int) payload.amount(), (int) payload.duration(),
+                    payload.flag());
             case CONVERT_COLLECTIBLE -> convertCollectible(player, (int) payload.amount());
             case CONVERT_ALL_COLLECTIBLES -> convertAllCollectibles(player);
             case REQUEST_COLLECTION -> sendCollection(player, (int) payload.amount(), payload.target());
@@ -155,6 +157,8 @@ public final class FinanceService {
                 depositReadyAt,
                 data.feePercent(),
                 data.depositCooldownSeconds(),
+                data.serverBalance(),
+                data.payoutIntervalTicks(),
                 transactions,
                 blocked
         ));
@@ -206,15 +210,28 @@ public final class FinanceService {
             return;
         }
 
+        long fee = data.feeFor(amount);
+        long credited = amount - fee;
+        if (credited <= 0L) {
+            error(player, "message.simplefinances.error.fee_too_high", Money.format(fee));
+            sendState(player, false);
+            return;
+        }
+
         consumeCash(player, amount);
-        account.setBalance(account.balance() + amount);
+        account.setBalance(account.balance() + credited);
         account.setLastDepositAt(now);
-        data.addTransaction(new Transaction(Transaction.Type.DEPOSIT, now, account.displayName(), "", amount, 0L, ""));
+        data.creditServerFee(fee);
+        data.addTransaction(new Transaction(Transaction.Type.DEPOSIT, now, account.displayName(), "",
+                credited, fee, ""));
         data.setDirty();
 
-        player.displayClientMessage(Component.translatable("message.simplefinances.deposited", Money.format(amount))
-                .withStyle(ChatFormatting.GREEN), true);
-        ModNetwork.sendToPlayer(player, new NotifyPayload(NotifyPayload.Kind.DEPOSIT, amount, "", 0L, 0));
+        Component message = fee > 0L
+                ? Component.translatable("message.simplefinances.deposited_fee",
+                Money.format(credited), Money.format(fee))
+                : Component.translatable("message.simplefinances.deposited", Money.format(credited));
+        player.displayClientMessage(message.copy().withStyle(ChatFormatting.GREEN), true);
+        ModNetwork.sendToPlayer(player, new NotifyPayload(NotifyPayload.Kind.DEPOSIT, credited, "", 0L, 0));
         sendState(player, false);
     }
 
@@ -240,13 +257,26 @@ public final class FinanceService {
             return;
         }
 
+        long fee = data.feeFor(amount);
+        long handedOut = amount - fee;
+        if (handedOut <= 0L) {
+            error(player, "message.simplefinances.error.fee_too_high", Money.format(fee));
+            sendState(player, false);
+            return;
+        }
+
         account.setBalance(account.balance() - amount);
-        giveCash(player, amount);
-        data.addTransaction(new Transaction(Transaction.Type.WITHDRAW, now, account.displayName(), "", amount, 0L, ""));
+        giveCash(player, handedOut);
+        data.creditServerFee(fee);
+        data.addTransaction(new Transaction(Transaction.Type.WITHDRAW, now, account.displayName(), "",
+                amount, fee, ""));
         data.setDirty();
 
-        player.displayClientMessage(Component.translatable("message.simplefinances.withdrawn", Money.format(amount))
-                .withStyle(ChatFormatting.GREEN), true);
+        Component message = fee > 0L
+                ? Component.translatable("message.simplefinances.withdrawn_fee",
+                Money.format(amount), Money.format(handedOut), Money.format(fee))
+                : Component.translatable("message.simplefinances.withdrawn", Money.format(amount));
+        player.displayClientMessage(message.copy().withStyle(ChatFormatting.GREEN), true);
         sendState(player, false);
     }
 
@@ -316,6 +346,7 @@ public final class FinanceService {
 
         account.setBalance(account.balance() - total);
         targetAccount.setBalance(targetAccount.balance() + amount);
+        data.creditServerFee(fee);
         data.addTransaction(new Transaction(Transaction.Type.TRANSFER, now,
                 account.displayName(), targetAccount.displayName(), amount, fee, ""));
         data.setDirty();
@@ -651,21 +682,151 @@ public final class FinanceService {
         sendState(admin, false);
     }
 
-    public static void configure(ServerPlayer admin, int feePercent, int cooldownSeconds) {
+    public static void configure(ServerPlayer admin, int feePercent, int cooldownSeconds, int payoutIntervalTicks) {
         if (!requireAdmin(admin)) {
             return;
         }
         FinanceData data = data(admin);
+        int previousInterval = data.payoutIntervalTicks();
         data.setFeePercent(feePercent);
         data.setDepositCooldownSeconds(cooldownSeconds);
-        data.addTransaction(new Transaction(Transaction.Type.CONFIG, System.currentTimeMillis(),
+        data.setPayoutIntervalTicks(payoutIntervalTicks);
+        long now = System.currentTimeMillis();
+        // Keep a running countdown when only the fee or cooldown was changed.
+        // Changing the payout interval (or enabling payouts) restarts it.
+        if (data.payoutIntervalTicks() != previousInterval || data.nextPayoutAtMillis() <= 0L) {
+            data.setNextPayoutAtMillis(data.payoutIntervalTicks() <= 0
+                    ? 0L
+                    : now + payoutIntervalMillis(data.payoutIntervalTicks()));
+        }
+        data.addTransaction(new Transaction(Transaction.Type.CONFIG, now,
                 admin.getGameProfile().getName(), "", data.feePercent(), 0L,
-                "fee=" + data.feePercent() + "%, cooldown=" + data.depositCooldownSeconds() + "s"));
+                "fee=" + data.feePercent() + "%, cooldown=" + data.depositCooldownSeconds()
+                        + "s, payout=" + data.payoutIntervalTicks() + "t"));
 
         admin.displayClientMessage(Component.translatable("message.simplefinances.config_saved",
-                        data.feePercent(), data.depositCooldownSeconds())
+                        data.feePercent(), data.depositCooldownSeconds(), data.payoutIntervalTicks())
                 .withStyle(ChatFormatting.GREEN), true);
         sendState(admin, false);
+    }
+
+    // ------------------------------------------------------------------
+    // Server balance payouts
+    // ------------------------------------------------------------------
+
+    /**
+     * One unit of the payout interval is one "sync tick": 1000 ticks = one
+     * real hour, matching the real-life-time mod. The sync mod slows the
+     * daylight cycle but not the server's gameTime counter, so wall-clock
+     * time is the only reliable common scale here.
+     */
+    static final long SYNC_TICKS_PER_HOUR = 1_000L;
+    static final long MILLIS_PER_HOUR = 3_600_000L;
+
+    /**
+     * Called once per server tick. Payouts use real time, so they are not
+     * affected by TPS drops, {@code doDaylightCycle}, or the day/night cycle.
+     */
+    public static void onServerTick(MinecraftServer server) {
+        maybePayout(server, FinanceData.get(server), System.currentTimeMillis());
+    }
+
+    /**
+     * Runs the payout schedule against the given clock. Returns true when a
+     * payout was attempted. If the server was stopped for longer than the
+     * interval, the payout still happens only once and the next one is
+     * scheduled from now, so missed intervals do not stack up.
+     */
+    static boolean maybePayout(MinecraftServer server, FinanceData data, long now) {
+        int intervalTicks = data.payoutIntervalTicks();
+        if (intervalTicks <= 0) {
+            return false;
+        }
+
+        long next = data.nextPayoutAtMillis();
+        if (next <= 0L) {
+            // First run after installing the mod or enabling payouts: start the
+            // countdown without paying immediately.
+            data.setNextPayoutAtMillis(now + payoutIntervalMillis(intervalTicks));
+            return false;
+        }
+        if (now < next) {
+            return false;
+        }
+
+        long balance = data.serverBalance();
+        if (balance > 0L) {
+            payout(server, data, balance);
+        }
+        data.setNextPayoutAtMillis(now + payoutIntervalMillis(intervalTicks));
+        return true;
+    }
+
+    static long payoutIntervalMillis(int ticks) {
+        if (ticks <= 0) {
+            return 0L;
+        }
+        return ticks * MILLIS_PER_HOUR / SYNC_TICKS_PER_HOUR;
+    }
+
+    private static void payout(MinecraftServer server, FinanceData data, long balance) {
+        int count = performPayout(server, data, balance, System.currentTimeMillis());
+        if (count > 0) {
+            SimpleFinances.LOGGER.info("Server balance payout: split between {} accounts, new balance {}",
+                    count, data.serverBalance());
+        }
+    }
+
+    /**
+     * Splits the balance equally between all saved accounts. The integer
+     * remainder stays in the shared balance for the next payout.
+     */
+    static int performPayout(MinecraftServer server, FinanceData data, long balance, long now) {
+        if (balance <= 0L) {
+            return 0;
+        }
+
+        List<Account> accounts = new ArrayList<>(data.allAccounts());
+        if (accounts.isEmpty()) {
+            return 0;
+        }
+
+        long share = balance / accounts.size();
+        if (share <= 0L) {
+            // The balance is smaller than the number of accounts: nothing can
+            // be split, so keep everything for the next payout.
+            return 0;
+        }
+
+        long distributed = share * accounts.size();
+        long remainder = balance - distributed;
+
+        data.setServerBalance(remainder);
+        data.addTransaction(new Transaction(Transaction.Type.PAYOUT, now, "", "",
+                distributed, 0L, "accounts=" + accounts.size()
+                + (remainder > 0L ? ", remainder=" + remainder : "")));
+
+        for (Account account : accounts) {
+            long updated = account.balance() + share;
+            if (updated < account.balance()) {
+                updated = Long.MAX_VALUE;
+            }
+            account.setBalance(updated);
+
+            ServerPlayer online = server.getPlayerList().getPlayer(account.uuid());
+            if (online != null && online.connection != null) {
+                online.sendSystemMessage(Component.translatable("message.simplefinances.payout",
+                                Money.format(share), Money.format(balance), accounts.size(),
+                                Money.format(remainder))
+                        .withStyle(ChatFormatting.GOLD));
+                ModNetwork.sendToPlayer(online,
+                        new NotifyPayload(NotifyPayload.Kind.PAYOUT, share, "", 0L, 0));
+                sendState(online, false);
+            }
+        }
+
+        data.setDirty();
+        return accounts.size();
     }
 
     // ------------------------------------------------------------------

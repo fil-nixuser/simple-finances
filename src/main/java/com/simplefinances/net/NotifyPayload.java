@@ -38,7 +38,8 @@ public record NotifyPayload(Kind kind, long amount, String name, long until, int
         DEPOSIT,
         BLOCKED,
         UNBLOCKED,
-        COLLECTIBLE;
+        COLLECTIBLE,
+        PAYOUT;
 
         public static Kind byIndex(int index) {
             Kind[] values = values();

@@ -66,8 +66,9 @@ public record ActionPayload(Action action, long amount, String target, String te
                 tier, 0L, all ? 1 : 0);
     }
 
-    public static ActionPayload adminConfig(int feePercent, int cooldownSeconds) {
-        return new ActionPayload(Action.ADMIN_CONFIG, feePercent, "", "", 0, cooldownSeconds, 0);
+    public static ActionPayload adminConfig(int feePercent, int cooldownSeconds, int payoutIntervalTicks) {
+        return new ActionPayload(Action.ADMIN_CONFIG, feePercent, "", "", 0, cooldownSeconds,
+                Math.max(0, payoutIntervalTicks));
     }
 
     public static ActionPayload convertCollectible(int slot) {

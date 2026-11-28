@@ -91,6 +91,7 @@ public final class FinanceScreen extends Screen {
 
     private EditBox feeField;
     private EditBox cooldownField;
+    private EditBox payoutField;
 
     private int txScroll = 0;
     private long now = System.currentTimeMillis();
@@ -140,6 +141,9 @@ public final class FinanceScreen extends Screen {
         }
         if (cooldownField != null && !cooldownField.isFocused()) {
             cooldownField.setValue(Integer.toString(newState.depositCooldownSeconds()));
+        }
+        if (payoutField != null && !payoutField.isFocused()) {
+            payoutField.setValue(Integer.toString(newState.payoutIntervalTicks()));
         }
     }
 
@@ -210,27 +214,27 @@ public final class FinanceScreen extends Screen {
         int x = panelX + 16;
         int y = contentTop();
 
-        depositAmount = addEditBox(x, y + 41, 110, 18, "wallet.simplefinances.amount", 9, DIGITS);
-        addButton(x + 116, y + 41, 44, 18, Component.translatable("wallet.simplefinances.all"),
+        depositAmount = addEditBox(x, y + 39, 110, 18, "wallet.simplefinances.amount", 9, DIGITS);
+        addButton(x + 116, y + 39, 44, 18, Component.translatable("wallet.simplefinances.all"),
                 button -> send(ActionPayload.deposit(0L)));
-        addButton(x + 166, y + 41, 84, 18, Component.translatable("wallet.simplefinances.deposit_button"),
+        addButton(x + 166, y + 39, 84, 18, Component.translatable("wallet.simplefinances.deposit_button"),
                 button -> {
                     send(ActionPayload.deposit(parseLong(depositAmount.getValue())));
                     depositAmount.setValue("");
                 });
 
-        withdrawAmount = addEditBox(x, y + 76, 110, 18, "wallet.simplefinances.amount", 9, DIGITS);
-        addButton(x + 116, y + 76, 44, 18, Component.translatable("wallet.simplefinances.all"),
+        withdrawAmount = addEditBox(x, y + 73, 110, 18, "wallet.simplefinances.amount", 9, DIGITS);
+        addButton(x + 116, y + 73, 44, 18, Component.translatable("wallet.simplefinances.all"),
                 button -> send(ActionPayload.withdraw(state.balance())));
-        addButton(x + 166, y + 76, 84, 18, Component.translatable("wallet.simplefinances.withdraw_button"),
+        addButton(x + 166, y + 73, 84, 18, Component.translatable("wallet.simplefinances.withdraw_button"),
                 button -> {
                     send(ActionPayload.withdraw(parseLong(withdrawAmount.getValue())));
                     withdrawAmount.setValue("");
                 });
 
-        transferName = addEditBox(x, y + 111, 110, 18, "wallet.simplefinances.player", 16, PLAYER_NAME);
-        transferAmount = addEditBox(x + 116, y + 111, 70, 18, "wallet.simplefinances.amount", 9, DIGITS);
-        addButton(x + 192, y + 111, 90, 18, Component.translatable("wallet.simplefinances.transfer_button"),
+        transferName = addEditBox(x, y + 107, 110, 18, "wallet.simplefinances.player", 16, PLAYER_NAME);
+        transferAmount = addEditBox(x + 116, y + 107, 70, 18, "wallet.simplefinances.amount", 9, DIGITS);
+        addButton(x + 192, y + 107, 90, 18, Component.translatable("wallet.simplefinances.transfer_button"),
                 button -> {
                     send(ActionPayload.transfer(transferName.getValue(),
                             parseLong(transferAmount.getValue())));
@@ -358,16 +362,20 @@ public final class FinanceScreen extends Screen {
     private void initSettings() {
         int x = panelX + 16;
         int y = contentTop();
+        int rightX = x + 180;
 
         feeField = addEditBox(x, y + 12, 60, 18, "screen.simplefinances.settings.fee", 2, DIGITS);
         feeField.setValue(Integer.toString(state.feePercent()));
         cooldownField = addEditBox(x, y + 50, 80, 18, "screen.simplefinances.settings.cooldown", 5, DIGITS);
         cooldownField.setValue(Integer.toString(state.depositCooldownSeconds()));
+        payoutField = addEditBox(rightX, y + 12, 100, 18, "screen.simplefinances.settings.payout", 8, DIGITS);
+        payoutField.setValue(Integer.toString(state.payoutIntervalTicks()));
 
         addButton(x, y + 78, 120, 18,
                 Component.translatable("screen.simplefinances.settings.save"), button ->
                         send(ActionPayload.adminConfig(parseInt(feeField.getValue()),
-                                parseInt(cooldownField.getValue()))));
+                                parseInt(cooldownField.getValue()),
+                                parseInt(payoutField.getValue()))));
     }
 
     // ------------------------------------------------------------------
@@ -425,19 +433,24 @@ public final class FinanceScreen extends Screen {
         }
 
         graphics.drawString(font, Component.translatable("wallet.simplefinances.deposit"),
-                x, y + 30, 0xFFCCCCCC, false);
+                x, y + 28, 0xFFCCCCCC, false);
         graphics.drawString(font, Component.translatable("wallet.simplefinances.withdraw"),
-                x, y + 65, 0xFFCCCCCC, false);
+                x, y + 62, 0xFFCCCCCC, false);
         graphics.drawString(font, Component.translatable("wallet.simplefinances.transfer"),
-                x, y + 100, 0xFFCCCCCC, false);
+                x, y + 96, 0xFFCCCCCC, false);
 
         graphics.drawString(font, Component.translatable("wallet.simplefinances.fee",
-                state.feePercent()), x, y + 135, 0xFFAAAAAA, false);
+                state.feePercent()), x, y + 129, 0xFFAAAAAA, false);
 
-        int hintY = drawWrapped(graphics, Component.translatable("wallet.simplefinances.hint_cash"),
-                x, y + 149, panelW - 32, 0xFF777777);
-        drawWrapped(graphics, Component.translatable("wallet.simplefinances.hint_withdraw"),
-                x, hintY + 2, panelW - 32, 0xFF777777);
+        Component serverLine = state.payoutIntervalTicks() > 0
+                ? Component.translatable("wallet.simplefinances.server_balance",
+                Money.format(state.serverBalance()), formatPayoutInterval())
+                : Component.translatable("wallet.simplefinances.server_balance_off",
+                Money.format(state.serverBalance()));
+        graphics.drawString(font, serverLine, x, y + 141, 0xFF88DDFF, false);
+
+        drawWrapped(graphics, Component.translatable("wallet.simplefinances.hint"),
+                x, y + 155, panelW - 32, 0xFF777777);
     }
 
     private void renderConversion(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -775,11 +788,14 @@ public final class FinanceScreen extends Screen {
     private void renderSettings(GuiGraphics graphics) {
         int x = panelX + 16;
         int y = contentTop();
+        int rightX = x + 180;
 
         graphics.drawString(font, Component.translatable("screen.simplefinances.settings.fee"),
                 x, y, 0xFFCCCCCC, false);
         graphics.drawString(font, Component.translatable("screen.simplefinances.settings.cooldown"),
                 x, y + 38, 0xFFCCCCCC, false);
+        graphics.drawString(font, Component.translatable("screen.simplefinances.settings.payout"),
+                rightX, y, 0xFFCCCCCC, false);
 
         drawWrapped(graphics, Component.translatable("screen.simplefinances.settings.hint"),
                 x, y + 104, panelW - 32, 0xFF777777);
@@ -982,6 +998,10 @@ public final class FinanceScreen extends Screen {
         return y;
     }
 
+    private Component formatPayoutInterval() {
+        return formatDuration((long) state.payoutIntervalTicks() * 3_600L);
+    }
+
     private Component formatDuration(long millis) {
         if (millis <= 0L) {
             return Component.translatable("time.simplefinances.now");
@@ -1025,19 +1045,21 @@ public final class FinanceScreen extends Screen {
 
     private static String describe(StatePayload.TxView tx) {
         String arrow = " → ";
+        String fee = tx.fee() > 0L
+                ? "  (" + Component.translatable("screen.simplefinances.transactions.fee",
+                Money.format(tx.fee())).getString() + ")"
+                : "";
         return switch (tx.type()) {
-            case "TRANSFER" -> tx.from() + arrow + tx.to() + "  +" + Money.format(tx.amount())
-                    + (tx.fee() > 0L
-                    ? "  (" + Component.translatable("screen.simplefinances.transactions.fee",
-                    Money.format(tx.fee())).getString() + ")"
-                    : "");
-            case "DEPOSIT" -> tx.from() + "  +" + Money.format(tx.amount());
-            case "WITHDRAW" -> tx.from() + "  -" + Money.format(tx.amount());
+            case "TRANSFER" -> tx.from() + arrow + tx.to() + "  +" + Money.format(tx.amount()) + fee;
+            case "DEPOSIT" -> tx.from() + "  +" + Money.format(tx.amount()) + fee;
+            case "WITHDRAW" -> tx.from() + "  -" + Money.format(tx.amount()) + fee;
             case "COLLECTIBLE" -> tx.from() + arrow + tx.to() + "  " + tx.note();
             case "CONVERT" -> tx.from() + "  +" + Money.format(tx.amount()) + "  " + tx.note();
             case "BLOCK" -> tx.from() + arrow + tx.to() + "  " + tx.note();
             case "UNBLOCK" -> tx.from() + arrow + tx.to();
             case "CONFIG" -> tx.from() + "  " + tx.note();
+            case "PAYOUT" -> Component.translatable("screen.simplefinances.transactions.payout",
+                    Money.format(tx.amount())).getString();
             default -> "";
         };
     }
@@ -1052,6 +1074,7 @@ public final class FinanceScreen extends Screen {
             case "BLOCK" -> 0xFFFF5555;
             case "UNBLOCK" -> 0xFF55FF55;
             case "CONFIG" -> 0xFFAAAAAA;
+            case "PAYOUT" -> 0xFFFFD700;
             default -> 0xFFFFFFFF;
         };
     }

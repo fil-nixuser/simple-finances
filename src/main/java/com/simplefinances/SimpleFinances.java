@@ -9,6 +9,7 @@ import com.simplefinances.registry.ModComponents;
 import com.simplefinances.registry.ModItems;
 import com.simplefinances.registry.ModRecipes;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
@@ -34,6 +35,8 @@ public final class SimpleFinances implements ModInitializer {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 FinanceService.onJoin(handler.getPlayer()));
+
+        ServerTickEvents.END_SERVER_TICK.register(FinanceService::onServerTick);
 
         LOGGER.info("Simple Finances initialized");
     }

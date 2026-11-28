@@ -14,7 +14,7 @@ import java.util.List;
  * Full wallet snapshot sent by the server. Admin-only data is empty for regular players.
  */
 public record StatePayload(boolean open, boolean admin, long balance, long blockedUntil, long depositReadyAt,
-                           int feePercent, int depositCooldownSeconds,
+                           int feePercent, int depositCooldownSeconds, long serverBalance, int payoutIntervalTicks,
                            List<TxView> transactions, List<AccountView> blockedAccounts)
         implements CustomPacketPayload {
     public static final Type<StatePayload> TYPE = new Type<>(SimpleFinances.id("state"));
@@ -28,6 +28,8 @@ public record StatePayload(boolean open, boolean admin, long balance, long block
                 buf.writeLong(payload.depositReadyAt);
                 buf.writeVarInt(payload.feePercent);
                 buf.writeVarInt(payload.depositCooldownSeconds);
+                buf.writeVarLong(payload.serverBalance);
+                buf.writeVarInt(payload.payoutIntervalTicks);
 
                 buf.writeVarInt(payload.transactions.size());
                 for (TxView tx : payload.transactions) {
@@ -56,6 +58,8 @@ public record StatePayload(boolean open, boolean admin, long balance, long block
                 long depositReadyAt = buf.readLong();
                 int feePercent = buf.readVarInt();
                 int cooldown = buf.readVarInt();
+                long serverBalance = buf.readVarLong();
+                int payoutIntervalTicks = buf.readVarInt();
 
                 int txCount = Math.min(buf.readVarInt(), 500);
                 List<TxView> transactions = new ArrayList<>(txCount);
@@ -83,7 +87,7 @@ public record StatePayload(boolean open, boolean admin, long balance, long block
                 }
 
                 return new StatePayload(open, admin, balance, blockedUntil, depositReadyAt,
-                        feePercent, cooldown, transactions, accounts);
+                        feePercent, cooldown, serverBalance, payoutIntervalTicks, transactions, accounts);
             }
     );
 

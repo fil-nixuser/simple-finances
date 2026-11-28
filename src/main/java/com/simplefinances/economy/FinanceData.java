@@ -33,6 +33,9 @@ public final class FinanceData extends SavedData {
     private final List<CollectionEntry> collection = new ArrayList<>();
     private int feePercent = 2;
     private int depositCooldownSeconds = 300;
+    private int payoutIntervalTicks = 240_000;
+    private long nextPayoutAtMillis;
+    private long serverBalance;
 
     private FinanceData() {
     }
@@ -196,10 +199,58 @@ public final class FinanceData extends SavedData {
         return (amount * feePercent + 99L) / 100L;
     }
 
+    public long serverBalance() {
+        return serverBalance;
+    }
+
+    public void setServerBalance(long serverBalance) {
+        this.serverBalance = Math.max(0L, serverBalance);
+        setDirty();
+    }
+
+    /**
+     * Commissions are the only source of the shared balance. Kept in one place
+     * so all wallet operations behave the same way.
+     */
+    public void creditServerFee(long fee) {
+        if (fee <= 0L) {
+            return;
+        }
+        long updated = serverBalance + fee;
+        if (updated < serverBalance) {
+            updated = Long.MAX_VALUE;
+        }
+        setServerBalance(updated);
+    }
+
+    public int payoutIntervalTicks() {
+        return payoutIntervalTicks;
+    }
+
+    public void setPayoutIntervalTicks(int ticks) {
+        // 0 disables automatic payouts. One tick is 3.6 real seconds here
+        // (1000 ticks = 1 hour, matching the real-life-time sync mod), so the
+        // upper bound is about 416 real days.
+        this.payoutIntervalTicks = Math.max(0, Math.min(10_000_000, ticks));
+        setDirty();
+    }
+
+    public long nextPayoutAtMillis() {
+        return nextPayoutAtMillis;
+    }
+
+    public void setNextPayoutAtMillis(long nextPayoutAtMillis) {
+        this.nextPayoutAtMillis = Math.max(0L, nextPayoutAtMillis);
+        setDirty();
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         tag.putInt("fee_percent", feePercent);
         tag.putInt("deposit_cooldown_seconds", depositCooldownSeconds);
+        tag.putInt("payout_interval_ticks", payoutIntervalTicks);
+        tag.putLong("next_payout_at", nextPayoutAtMillis);
+        tag.putLong("server_balance", serverBalance);
 
         ListTag accountList = new ListTag();
         for (Account account : accounts.values()) {
@@ -251,6 +302,13 @@ public final class FinanceData extends SavedData {
         data.depositCooldownSeconds = tag.contains("deposit_cooldown_seconds")
                 ? tag.getInt("deposit_cooldown_seconds")
                 : 300;
+        data.payoutIntervalTicks = tag.contains("payout_interval_ticks")
+                ? tag.getInt("payout_interval_ticks")
+                : 240_000;
+        data.nextPayoutAtMillis = tag.contains("next_payout_at")
+                ? Math.max(0L, tag.getLong("next_payout_at"))
+                : 0L;
+        data.serverBalance = Math.max(0L, tag.getLong("server_balance"));
 
         ListTag accountList = tag.getList("accounts", Tag.TAG_COMPOUND);
         for (int i = 0; i < accountList.size(); i++) {

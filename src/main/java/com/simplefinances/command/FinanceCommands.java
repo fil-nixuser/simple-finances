@@ -49,18 +49,31 @@ public final class FinanceCommands {
                             .then(Commands.argument("percent", IntegerArgumentType.integer(0, 50))
                                     .executes(context -> {
                                         ServerPlayer player = context.getSource().getPlayerOrException();
-                                        int cooldown = FinanceData.get(player.getServer()).depositCooldownSeconds();
+                                        FinanceData data = FinanceData.get(player.getServer());
                                         FinanceService.configure(player,
-                                                IntegerArgumentType.getInteger(context, "percent"), cooldown);
+                                                IntegerArgumentType.getInteger(context, "percent"),
+                                                data.depositCooldownSeconds(),
+                                                data.payoutIntervalTicks());
                                         return 1;
                                     })))
                     .then(Commands.literal("cooldown")
                             .then(Commands.argument("seconds", IntegerArgumentType.integer(0, 86_400))
                                     .executes(context -> {
                                         ServerPlayer player = context.getSource().getPlayerOrException();
-                                        int fee = FinanceData.get(player.getServer()).feePercent();
-                                        FinanceService.configure(player, fee,
-                                                IntegerArgumentType.getInteger(context, "seconds"));
+                                        FinanceData data = FinanceData.get(player.getServer());
+                                        FinanceService.configure(player, data.feePercent(),
+                                                IntegerArgumentType.getInteger(context, "seconds"),
+                                                data.payoutIntervalTicks());
+                                        return 1;
+                                    })))
+                    .then(Commands.literal("payout")
+                            .then(Commands.argument("ticks", IntegerArgumentType.integer(0, 10_000_000))
+                                    .executes(context -> {
+                                        ServerPlayer player = context.getSource().getPlayerOrException();
+                                        FinanceData data = FinanceData.get(player.getServer());
+                                        FinanceService.configure(player, data.feePercent(),
+                                                data.depositCooldownSeconds(),
+                                                IntegerArgumentType.getInteger(context, "ticks"));
                                         return 1;
                                     })))
                     .then(Commands.literal("block")

@@ -9,6 +9,7 @@ public record Transaction(Type type, long time, String from, String to, long amo
         CONVERT,
         BLOCK,
         UNBLOCK,
-        CONFIG
+        CONFIG,
+        PAYOUT
     }
 }

@@ -81,6 +81,12 @@ public final class FinanceToast implements Toast {
                 subtitle = Component.translatable("toast.simplefinances.collectible.desc", tier.displayName());
                 icon = new ItemStack(tier.item());
             }
+            case PAYOUT -> {
+                title = Component.translatable("toast.simplefinances.payout.title");
+                subtitle = Component.translatable("toast.simplefinances.payout.desc",
+                        Money.format(payload.amount()));
+                icon = new ItemStack(ModItems.COIN_1);
+            }
             default -> {
                 return;
             }
