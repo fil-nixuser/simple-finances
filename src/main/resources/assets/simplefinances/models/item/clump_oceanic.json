@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "simplefinances:item/clump_oceanic"
+    "layer0": "simplefinances:item/ocean-slush"
   }
 }

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "simplefinances:item/coin_oceanic_dirty"
+    "layer0": "simplefinances:item/coin-c-ocean-3"
   }
 }

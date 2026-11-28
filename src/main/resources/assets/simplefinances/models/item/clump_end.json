@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "simplefinances:item/clump_end"
+    "layer0": "simplefinances:item/end-purpur-clump"
   }
 }
